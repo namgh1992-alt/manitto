@@ -2,7 +2,14 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#e2412e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="우리반 마니또">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="icon" href="img/icon-180.png">
 <title>우리 반 마니또</title>
 <meta name="claude:search" content="초등학교 교실용 마니또 운영 앱. 선생님이 이름과 성별로 명단을 넣으면 마니또를 비밀리에 배정하고, 날마다 바뀌는 오늘의 미션과 학생마다 다른 기간 미션 3개를 줍니다. 학생은 미션을 체크하고, 선생님이 확인한 익명 쪽지를 주고받고, 힌트 카드와 용의자 보드로 자기 마니또를 추리합니다. 빨간 우체통과 편지 봉투 느낌의 화면에 마지막 날 공개식 화면이 들어 있습니다.">
 <link rel="preload" href="fonts/ownglyph-pdh.ttf" as="font" type="font/ttf" crossorigin>
@@ -16,6 +23,8 @@
 :root{color-scheme:light dark;--bg:light-dark(#fdf1ea,#1a1315);--card:light-dark(#ffffff,#271d20);--ink:light-dark(#2b1a1a,#f7ece7);--mute:light-dark(#7a6461,#bba7a2);--line:light-dark(#efd9cf,#3d2e31);--red:#e2412e;--red2:light-dark(#b72d1d,#ff7a66);--blue:#2f6fd6;--yel:#ffc531;--ok:#1f9a5c}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+button,.btn,.kb,.sus,label.btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 body{margin:0;background:var(--bg);color:var(--ink);font:21px/1.5 "OwnglyphPDH",system-ui,sans-serif;overflow-x:clip}
 body::before{content:"";position:fixed;inset:0;z-index:-1;background:#fdf1ea url(img/bg.webp) center/cover no-repeat}
 :root[data-theme=dark] body::before{display:none}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) body::before{display:none}}
@@ -33,6 +42,7 @@ label{display:block;font-weight:700;margin:12px 0 6px}
 
 <style>
 .top{background:var(--red) url(img/banner.webp) 0 0/280px repeat;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px calc(max(5vw,16px) + 96px) 20px max(5vw,16px);flex-wrap:wrap;position:relative;z-index:5;margin-bottom:14px}
+.top{padding-top:calc(20px + env(safe-area-inset-top));padding-left:calc(max(5vw,16px) + env(safe-area-inset-left))}
 .top::after{content:"";position:absolute;left:0;right:0;top:100%;height:14px;background:url(img/airmail.webp) 0 0/auto 100% repeat-x}
 .top .perch{position:absolute;right:max(5vw,16px);bottom:-13px;height:84px;width:auto;pointer-events:none;transform-origin:50% 90%;animation:sway 3s ease-in-out infinite}
 @keyframes sway{50%{transform:rotate(-4deg)}}
@@ -65,7 +75,7 @@ label{display:block;font-weight:700;margin:12px 0 6px}
 <style>
 .names{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px}
 .names .btn{min-height:64px}
-.keypad{display:grid;grid-template-columns:repeat(3,minmax(0,96px));gap:12px;justify-content:center;margin-top:18px}
+.keypad{display:grid;grid-template-columns:repeat(3,clamp(76px,min(13vw,12.5vh),118px));gap:12px;justify-content:center;margin-top:18px}
 .kb{border:0;background:none;padding:0;cursor:pointer;border-radius:22px;transition:transform .08s}.kb img{width:100%;height:auto;display:block;pointer-events:none}.kb:active{transform:scale(.92)}.kb:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .dots{display:flex;gap:14px;justify-content:center;margin:18px 0 6px}.dots i{width:18px;height:18px;border-radius:50%;border:3px solid var(--red)}.dots i.on{background:var(--red)}
 .center{text-align:center}.mute{color:var(--mute)}
@@ -81,6 +91,14 @@ label{display:block;font-weight:700;margin:12px 0 6px}
 .secret .nm{position:absolute;left:26%;right:26%;top:23%;height:27%;display:none;flex-direction:column;align-items:center;justify-content:center;color:#b72d1d;font-size:clamp(30px,8vw,54px);line-height:1.1;text-align:center}
 .secret .nm small{font-size:17px;color:#7a6461;margin-bottom:4px}.secret.show .nm{display:flex}
 .tip{font-size:23px;text-align:center;margin:10px 0 0}
+.pinwrap>div:first-child{margin-bottom:4px}
+@media (orientation:landscape) and (min-width:900px){.pinwrap{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:56px;max-width:960px}.pinwrap .keypad{margin-top:0}}
+.cl-side{margin-top:6px}
+@media (min-width:980px){.cardlay{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:40px;align-items:center}.cardlay .secret{max-width:460px}.cl-side .daily{margin-top:0!important}.cl-side{margin-top:0}}
+.misgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:14px;margin-bottom:14px}
+.misgrid .mis{margin:0;display:flex;flex-direction:column;align-items:flex-start}.misgrid .mis .mt{flex:1}
+@media (min-width:980px){.detgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:16px;align-items:start}}
+.names{grid-template-columns:repeat(auto-fill,minmax(132px,1fr))}
 .sec-t{font-size:28px;margin:22px 0 10px}
 .mis{background:var(--card);border-radius:18px;padding:18px;margin-bottom:14px;border:2px solid var(--line);position:relative}
 .mis.done{border-color:var(--ok)}.mis.today{border:3px solid var(--yel)}
@@ -123,7 +141,7 @@ tbody tr[data-act]{cursor:pointer}tbody tr[data-act]:hover{background:var(--bg)}
 @media(max-width:600px){.days .dr{grid-template-columns:1fr auto}.days .dr input{grid-column:1/-1;grid-row:2}}
 .pins{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .pins div{border:2px dashed var(--mute);border-radius:12px;padding:10px;text-align:center}.pins b{font-weight:400;font-size:30px;display:block;letter-spacing:4px;color:var(--red2)}
-.stage{min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:16px;background:#fdf1ea url(img/stage.webp) center/cover;color:#3a1a10;border-radius:28px;padding:8% 15% 9%}
+.stage{min-height:max(460px,calc(100vh - 230px));min-height:max(460px,calc(100dvh - 230px));display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:16px;background:#fdf1ea url(img/stage.webp) center/cover;color:#3a1a10;border-radius:28px;padding:8% 15% 9%}
 .stage h2{font-size:clamp(30px,5.4vw,56px)}.stage h2 span{color:#e2412e}.stage .ans{font-size:clamp(60px,13vw,124px);color:#e2412e;line-height:1;text-shadow:0 5px 0 #ffc531}
 @media(max-width:600px){.stage{padding:40px 14px 60px}}
 .pop{animation:pop .6s cubic-bezier(.2,1.6,.4,1)}@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:scale(1);opacity:1}}
@@ -303,28 +321,28 @@ return`<section class="band wrap"><div class="shead"><div class="phead"><img src
 <div class="names">${V.pub.students.map(s=>`<button class="btn" data-act="pick" data-id="${esc(s.id)}">${esc(s.name)}</button>`).join('')}</div></section>`}
 
 function vPin(teacher){const who=teacher?'선생님 비밀번호':esc((V.pub.students.find(s=>s.id===V.sid)||{}).name)+' 비밀번호';
-return`<section class="band wrap center"><img src="${IMG('diary')}" alt="" style="width:130px;display:block;margin:0 auto 8px"><h2 style="font-size:37px">${who}</h2><p class="mute">숫자 4개를 눌러요</p><div class="dots">${[0,1,2,3].map(i=>`<i class="${i<V.buf.length?'on':''}"></i>`).join('')}</div>
+return`<section class="band wrap center pinwrap"><div><img src="${IMG('diary')}" alt="" style="width:130px;display:block;margin:0 auto 8px"><h2 style="font-size:37px">${who}</h2><p class="mute">숫자 4개를 눌러요</p><div class="dots">${[0,1,2,3].map(i=>`<i class="${i<V.buf.length?'on':''}"></i>`).join('')}</div></div>
 <div class="keypad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="kb" data-act="key" data-k="${n}" aria-label="${n}"><img src="${IMG('k-'+n)}" alt=""></button>`).join('')}<button class="kb" data-act="key" data-k="del" aria-label="지움"><img src="${IMG('k-del')}" alt=""></button><button class="kb" data-act="key" data-k="0" aria-label="0"><img src="${IMG('k-0')}" alt=""></button><button class="kb" data-act="home" aria-label="닫기"><img src="${IMG('k-close')}" alt=""></button></div></section>`}
 
 function vStudent(){const M=V.me,me={name:M.name},T={name:M.target},rv=M.phase==='reveal',ur=M.unread,td=M.today,dm=M.mission;
 const tabs=[['card','비밀 카드','t-card'],['mis','미션','t-mis'],['det','추리 노트','t-det'],['msg','쪽지함'+(ur?` <span class="badge">${ur}</span>`:''),'t-msg']];let b='';
 if(V.tab==='card'){const RV=M.reveal||{};
-b=`<div class="secret" id="secret" role="button" aria-label="꾹 누르면 내가 챙길 친구가 보여요"><img class="c" src="${IMG('env-closed')}" alt=""><img class="o" src="${IMG('env-open')}" alt=""><div class="nm"><small>내가 몰래 챙길 친구</small>${esc(T.name)}</div></div><p class="tip">봉투를 꾹 누르고 있는 동안만 열려요</p>
+b=`<div class="cardlay"><div class="cl-env"><div class="secret" id="secret" role="button" aria-label="꾹 누르면 내가 챙길 친구가 보여요"><img class="c" src="${IMG('env-closed')}" alt=""><img class="o" src="${IMG('env-open')}" alt=""><div class="nm"><small>내가 몰래 챙길 친구</small>${esc(T.name)}</div></div><p class="tip">봉투를 꾹 누르고 있는 동안만 열려요</p></div><div class="cl-side">
 ${rv?`<div class="panel center" style="margin-top:22px"><h3>공개! 나를 챙겨 준 마니또는</h3><p class="jua" style="font-size:51px;color:var(--red2);margin:6px 0">${esc(RV.giver)}</p><p>${RV.guessed?(RV.right?'정답을 맞혔어요. 명탐정!':`나는 ${esc(RV.guessed)}(이)라고 추리했어요.`):'추리를 하지 않았어요.'}</p><p class="mute">내 점수: ${M.points}점</p></div>`:
 `${dm?`<div class="daily" style="max-width:520px;margin:22px auto 0"><b>오늘의 미션</b>${esc(dm)} ${M.dailyDone[td]?'<span class="pill ok">완료</span>':''}</div>`:''}
 <div class="row" style="justify-content:center;margin-top:18px"><button class="btn red" data-act="tab" data-k="mis">미션 하러 가기</button><button class="btn" data-act="tab" data-k="msg">쪽지 쓰기${ur?` <span class="badge">${ur}</span>`:''}</button></div>`}
-<p class="center mute" style="margin-top:18px">들키지 않게 조심! 다 보면 오른쪽 위 잠그기를 눌러요.</p>`}
+<p class="center mute" style="margin-top:18px">들키지 않게 조심! 다 보면 오른쪽 위 잠그기를 눌러요.</p></div></div>`}
 if(V.tab==='mis'){const dd=M.dailyDone,ds=M.dates;
 b=`<h3 class="sec-t">오늘의 미션 <span class="mute" style="font-size:18px;font-family:inherit">${esc(dLabel(td))}</span></h3>
 ${dm?`<article class="mis today ${dd[td]?'done':''}">${dd[td]?CK:''}${stampH('daily','오늘만!','#d9730d')}<p class="mt">${esc(dm)}</p>${rv?'':`<button class="btn ${dd[td]?'':'ok'}" data-act="dDone">${dd[td]?'체크 취소':'성공! 체크하기'}</button>`}</article>`:'<div class="panel"><p class="mute" style="margin:0">오늘은 오늘의 미션이 없는 날이에요. 기간 미션을 해 볼까요?</p></div>'}
 ${ds.length?`<div class="cal" aria-label="오늘의 미션 기록">${ds.map(x=>`<span class="${dd[x]?'y':''}">${esc(dLabel(x).replace(/ \(.\)/,''))}${dd[x]?' 성공':''}</span>`).join('')}</div>`:''}
 <h3 class="sec-t">기간 미션 <span class="mute" style="font-size:18px;font-family:inherit">공개식 전까지 해내요</span></h3>
-${M.missions.map((m,i)=>`<article class="mis ${m.done?'done':''}">${m.done?CK:''}${stampH(m.cat,CAT[m.cat][0],CAT[m.cat][1])}<p class="mt">${esc(m.text)}</p>${rv?'':`<button class="btn ${m.done?'':'ok'}" data-act="pDone" data-i="${i}">${m.done?'체크 취소':'성공! 체크하기'}</button>`}</article>`).join('')}
+<div class="misgrid">${M.missions.map((m,i)=>`<article class="mis ${m.done?'done':''}">${m.done?CK:''}${stampH(m.cat,CAT[m.cat][0],CAT[m.cat][1])}<p class="mt">${esc(m.text)}</p>${rv?'':`<button class="btn ${m.done?'':'ok'}" data-act="pDone" data-i="${i}">${m.done?'체크 취소':'성공! 체크하기'}</button>`}</article>`).join('')}</div>
 <p class="mute">기간 미션 1개 = 10점, 오늘의 미션 1번 = 5점. 기간 미션을 2개 넘게 해내고 끝까지 들키지 않으면 공개식에서 +15점! 정직하게 체크해요.</p>`}
 if(V.tab==='det'){const gs=M.guesses,left=3-gs.length,h=M.hints,ax=M.autoX,mx=M.board,oth=M.classmates,remain=oth.filter(s=>!ax.includes(s.id)&&!mx.includes(s.id)).length;
-b=`<div class="panel"><div class="phead hp"><img src="${IMG('detective')}" alt=""><div><h3>힌트 카드</h3><p class="mute" style="margin:4px 0 0">나를 챙겨 주는 마니또가 미션을 해낼수록 힌트가 하나씩 열려요. 마니또가 열심히 할수록 들킬 위험도 커져요!</p></div></div>${h.map((x,i)=>`<div class="hint ${x.open?'':'lock'}"><img src="${IMG(x.open?x.ic:'h-lock')}" alt=""><span><small>${i+1}. ${esc(x.k)}</small>${x.open?esc(x.t):`마니또가 미션을 ${x.need}개 해내면 열려요`}</span></div>`).join('')}</div>
+b=`<div class="detgrid"><div class="panel"><div class="phead hp"><img src="${IMG('detective')}" alt=""><div><h3>힌트 카드</h3><p class="mute" style="margin:4px 0 0">나를 챙겨 주는 마니또가 미션을 해낼수록 힌트가 하나씩 열려요. 마니또가 열심히 할수록 들킬 위험도 커져요!</p></div></div>${h.map((x,i)=>`<div class="hint ${x.open?'':'lock'}"><img src="${IMG(x.open?x.ic:'h-lock')}" alt=""><span><small>${i+1}. ${esc(x.k)}</small>${x.open?esc(x.t):`마니또가 미션을 ${x.need}개 해내면 열려요`}</span></div>`).join('')}</div>
 <div class="panel cork"><div class="paper"><div class="shead"><h3>용의자 보드</h3><span class="pill wait">남은 용의자 ${remain}명</span></div><p>아닌 것 같은 친구를 눌러 지워요. 회색 칸은 제외 카드로 자동으로 지워진 친구예요. 내 화면에만 보여요.</p></div>
-<div class="board">${oth.map(s=>{const a=ax.includes(s.id),m=mx.includes(s.id);return`<button class="sus ${a||m?'x':''} ${a?'auto':''}" ${a?'disabled':''} data-act="sus" data-id="${esc(s.id)}">${esc(s.name)}</button>`}).join('')}</div></div>
+<div class="board">${oth.map(s=>{const a=ax.includes(s.id),m=mx.includes(s.id);return`<button class="sus ${a||m?'x':''} ${a?'auto':''}" ${a?'disabled':''} data-act="sus" data-id="${esc(s.id)}">${esc(s.name)}</button>`}).join('')}</div></div></div>
 ${rv?'':`<div class="panel"><h3>나의 마니또는 누구일까?</h3><p class="mute">추리 기회 3번. 마지막에 낸 답이 최종 답이 되고, 정답이면 +20점! 정답은 공개식에서 알려 줘요.</p>
 ${left>0?`<label for="gWho">용의자</label><select id="gWho"><option value="">친구를 골라요</option>${oth.filter(s=>!ax.includes(s.id)).map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select>
 <label for="gWhy">왜 그렇게 생각해? (단서)</label><textarea id="gWhy" rows="2" maxlength="120" placeholder="예: 쪽지 글씨가 그 친구랑 똑같아"></textarea>
