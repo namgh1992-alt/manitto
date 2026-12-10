@@ -145,7 +145,25 @@ return no('알 수 없는 요청이에요')}
 
 /* ==== 구글 Apps Script 서버 부분 ==== */
 var DATA_SHEET = 'data';
-function ss_() { return SpreadsheetApp.getActiveSpreadsheet(); }
+// 저장할 스프레드시트를 찾아요.
+// 1) 스프레드시트에서 확장 프로그램 > Apps Script 로 만든 경우: 그 스프레드시트를 써요.
+// 2) script.google.com 에서 따로 만든 경우: 처음 한 번 '우리 반 마니또 기록' 스프레드시트를 새로 만들어
+//    내 드라이브에 두고, 그 뒤로 계속 그 파일을 써요. (기존 시트를 쓰려면 아래 SHEET_ID 에 시트 주소의 ID를 넣어요.)
+var SHEET_ID = '';
+var SS_CACHE_ = null;
+function ss_() {
+  if (SS_CACHE_) return SS_CACHE_;
+  var props = PropertiesService.getScriptProperties();
+  var id = SHEET_ID || props.getProperty('sheetId');
+  if (id) { SS_CACHE_ = SpreadsheetApp.openById(id); return SS_CACHE_; }
+  var act = null;
+  try { act = SpreadsheetApp.getActiveSpreadsheet(); } catch (e) {}
+  if (act) { props.setProperty('sheetId', act.getId()); SS_CACHE_ = act; return act; }
+  var ss = SpreadsheetApp.create('우리 반 마니또 기록');
+  props.setProperty('sheetId', ss.getId());
+  SS_CACHE_ = ss;
+  return ss;
+}
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
 function loadS_() {
@@ -222,4 +240,5 @@ function setup() {
   PropertiesService.getScriptProperties().deleteProperty('lastSheet');
   writeSheets_();
   Logger.log('준비 완료! 학생 ' + S.students.length + '명');
+  Logger.log('기록 스프레드시트 주소: ' + ss_().getUrl());
 }
