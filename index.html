@@ -412,7 +412,11 @@ const KEY='manito-class-v2';
 const V={view:'home',sid:null,tab:'card',ttab:'board',showMap:false,buf:'',rv:null,askFn:null,pub:null,me:null,cred:null,tpin:'',detail:null,err:''};
 function lsave(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('이 기기에 저장하지 못했어요. 백업 코드를 복사해 두세요')}}
 function lload(){try{const t=localStorage.getItem(KEY);if(t)return JSON.parse(t)}catch(e){}return null}
-let busyN=0;function busy(on){busyN=Math.max(0,busyN+(on?1:-1));$('#busy').classList.toggle('on',busyN>0)}
+let busyN=0,busyT=null;function busy(on){busyN=Math.max(0,busyN+(on?1:-1));clearTimeout(busyT);if(busyN>0)busyT=setTimeout(()=>{if(busyN>0)$('#busy').classList.add('on')},250);else $('#busy').classList.remove('on')}
+// 서버에 보낼 일을 순서대로 처리하는 줄 (화면은 먼저 바뀌고, 저장은 뒤에서 차례로)
+let pend=0,chain=Promise.resolve();
+function queued(fn){pend++;const p=chain.then(fn,fn).finally(()=>{pend--});chain=p.catch(()=>{});return p}
+const NET_FAIL='저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요';
 const clone=o=>JSON.parse(JSON.stringify(o));
 async function call(req,quiet){req.today=fd(new Date());
  if(!API_URL){if(!S){S=lload();if(!S||S.v!==2||!S.students){demo();lsave()}}const r=handle(clone(req));if(r.dirty)lsave();return clone(r.res)}
@@ -421,12 +425,43 @@ async function call(req,quiet){req.today=fd(new Date());
  catch(e){return{err:'우체국 서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요',net:1}}
  finally{if(!quiet)busy(false)}}
 async function loadPub(quiet){const r=await call({a:'pub'},quiet);if(r.pub){V.pub=r.pub;V.err=''}else if(!V.pub)V.err=r.err||'연결하지 못했어요';if(['home','login','pin','tpin'].includes(V.view))render()}
-async function scall(a,args,quiet){if(!V.cred)return{};const r=await call(Object.assign({a,sid:V.cred.sid,pin:V.cred.pin},args||{}),quiet);
- if(r.auth){toast(r.err);goHome();return r}if(r.me)V.me=r.me;if(!quiet){if(r.err)toast(r.err);else if(r.msg)toast(r.msg)}
+// 학생이 누른 것을 서버 답을 기다리지 않고 화면에 먼저 반영해요
+const S_OPT=['pDone','dDone','sus','guess','note','seen'];
+function optStudent(a,q){const M=V.me;if(!M)return null;const live=M.phase==='play';
+ if(a==='pDone'&&live){const m=M.missions[q.i];if(m){m.done=!m.done;M.points+=m.done?10:-10;return m.done?'기간 미션 성공! 들키지 않았겠지?':''}}
+ if(a==='dDone'&&live&&M.mission){const t=M.today;if(M.dailyDone[t]){delete M.dailyDone[t];M.points-=5;return''}M.dailyDone[t]=true;M.points+=5;return'오늘의 미션 성공!'}
+ if(a==='sus'){const j=M.board.indexOf(q.id);if(j<0)M.board.push(q.id);else M.board.splice(j,1);return''}
+ if(a==='guess'&&live&&M.guesses.length<3){const c=M.classmates.find(x=>x.id===q.who);M.guesses.push({who:q.who,name:c?c.name:'',why:q.why});return'추리 제출 완료! 정답은 공개식에서'}
+ if(a==='note'&&live){M.sent.push({kind:q.kind==='g'?'g':'t',text:q.text,st:'wait'});return'우체통에 넣었어요. 선생님이 확인하면 전달돼요'}
+ if(a==='seen'){M.unread=0;return''}
+ return null}
+async function scall(a,args,quiet){if(!V.cred)return{};const cred=V.cred,req=()=>Object.assign({a,sid:cred.sid,pin:cred.pin},args||{});
+ if(API_URL&&S_OPT.includes(a)){const msg=optStudent(a,args||{});
+  if(msg!==null){if(!quiet&&msg)toast(msg);if(V.view==='student')keepRender();
+   return queued(async()=>{const r=await call(req(),true);if(V.cred!==cred)return r;
+    if(r.auth){toast(r.err);goHome();return r}
+    if(r.net){toast(NET_FAIL);scall('me',{},true);return r}
+    if(r.err)toast(r.err);
+    if(r.me&&(pend<=1||r.err))V.me=r.me;
+    if(V.view==='student')keepRender();return r})}}
+ const r=await call(req(),quiet);if(V.cred!==cred)return r;
+ if(r.auth){toast(r.err);goHome();return r}if(r.me&&!(quiet&&pend>0))V.me=r.me;if(!quiet){if(r.err)toast(r.err);else if(r.msg)toast(r.msg)}
  if(V.view==='student')keepRender();return r}
-async function tcall(a,args,quiet){const r=await call(Object.assign({a,tpin:V.tpin},args||{}),quiet);
- if(r.auth){toast(r.err);goHome();return r}if(r.full)S=r.full;if(!quiet){if(r.err)toast(r.err);else if(r.msg)toast(r.msg)}
- if(V.view==='teacher'){keepRender();if(V.detail&&$('#modal').classList.contains('on'))modal(vDetail(V.detail))}return r}
+// 선생님 작업 중 결과가 정해진 것은 화면에 먼저 반영해요 (무작위로 섞는 작업은 서버 결과를 기다려요)
+const T_OPT=['tTitle','tDates','tPin','tMode','tRules','tAddRule','tDelRule','tStuPin','tPhase','tDay','tNoteOk','tNoteNo','tNoteEdit','tOkAll','tDelNote','tEditMis','tToggleMis'];
+function afterT(){if(V.view==='teacher'){keepRender();if(V.detail&&$('#modal').classList.contains('on'))modal(vDetail(V.detail))}}
+async function tcall(a,args,quiet){const tp=V.tpin,req=()=>Object.assign({a,tpin:tp},args||{});
+ const apply=r=>{if(!V.tpin&&a!=='tget')return false;if(r.auth){toast(r.err);goHome();return false}return true};
+ if(API_URL&&S&&T_OPT.includes(a)){const local=handle(clone(Object.assign(req(),{today:fd(new Date())})));
+  if(local.res.err){if(!quiet)toast(local.res.err);return{err:local.res.err,full:S}}
+  if(!quiet&&local.res.msg)toast(local.res.msg);afterT();
+  queued(async()=>{const r=await call(req(),true);if(!apply(r))return;
+   if(r.net){toast(NET_FAIL);const g=await call({a:'tget',tpin:V.tpin},true);if(g.full&&pend<=1)S=g.full;afterT();return}
+   if(r.err)toast(r.err);if(r.full&&(pend<=1||r.err))S=r.full;afterT()});
+  return{msg:local.res.msg,full:S}}
+ const run=async()=>{const r=await call(req(),quiet);if(!apply(r))return r;
+  if(r.full&&!(a==='tget'&&pend>0))S=r.full;if(!quiet){if(r.err)toast(r.err);else if(r.msg)toast(r.msg)}afterT();return r};
+ return a==='tget'?run():queued(run)}
 function keepRender(){const y=window.scrollY;render();window.scrollTo(0,y)}
 function go(p){Object.assign(V,p);render();window.scrollTo(0,0)}
 function goHome(){closeModal();V.view='home';V.cred=null;V.me=null;V.tpin='';V.buf='';V.sid=null;if(API_URL)S=null;render();window.scrollTo(0,0);loadPub(true)}
@@ -508,7 +543,7 @@ document.addEventListener('contextmenu',e=>{if(e.target.closest('#secret'))e.pre
 let idle;const bump=()=>{clearTimeout(idle);if(['student','teacher'].includes(V.view))idle=setTimeout(()=>{goHome();toast('2분 동안 쉬어서 자동으로 잠갔어요')},120000)};
 ['pointerdown','keydown','click'].forEach(ev=>document.addEventListener(ev,bump));
 // 서버에 연결된 경우 20초마다 새 소식을 가져와요 (글을 쓰는 중이거나 창이 열려 있으면 건너뛰어요)
-if(API_URL)setInterval(()=>{if(document.hidden||busyN||$('#modal').classList.contains('on')||$('#secret.show'))return;const ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return;
+if(API_URL)setInterval(()=>{if(document.hidden||busyN||pend||$('#modal').classList.contains('on')||$('#secret.show'))return;const ae=document.activeElement;if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))return;
  if(V.view==='teacher')tcall('tget',{},true);else if(V.view==='student')scall('me',{},true);else if(V.view==='home'||V.view==='login')loadPub(true)},20000);
 render();loadPub(true);
 

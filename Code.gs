@@ -166,14 +166,38 @@ function ss_() {
 }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
+// 구글 캐시에 상태를 함께 넣어 두고 먼저 읽어요. (스프레드시트를 매번 읽지 않아서 빨라요)
+var CACHE_CHUNK = 25000;
+function cacheGet_() {
+  try {
+    var c = CacheService.getScriptCache(), n = Number(c.get('S_n') || 0);
+    if (!n) return null;
+    var keys = [];
+    for (var i = 0; i < n; i++) keys.push('S_' + i);
+    var m = c.getAll(keys), t = '';
+    for (var j = 0; j < n; j++) { if (m[keys[j]] == null) return null; t += m[keys[j]]; }
+    return t;
+  } catch (e) { return null; }
+}
+function cachePut_(t) {
+  try {
+    var o = {}, n = 0;
+    for (var i = 0; i < t.length; i += CACHE_CHUNK) o['S_' + (n++)] = t.slice(i, i + CACHE_CHUNK);
+    o.S_n = String(n);
+    CacheService.getScriptCache().putAll(o, 21600);
+  } catch (e) {}
+}
+
 function loadS_() {
+  var t = cacheGet_();
+  if (t) { try { return JSON.parse(t); } catch (e) {} }
   var sh = ss_().getSheetByName(DATA_SHEET);
   if (!sh) return null;
   var n = sh.getLastRow();
   if (!n) return null;
   var v = sh.getRange(1, 1, n, 1).getValues().map(function (r) { return String(r[0]).replace(/^~/, ''); }).join('');
   if (!v) return null;
-  try { return JSON.parse(v); } catch (e) { return null; }
+  try { var o = JSON.parse(v); cachePut_(v); return o; } catch (e) { return null; }
 }
 
 function saveS_() {
@@ -182,8 +206,10 @@ function saveS_() {
   var t = JSON.stringify(S), parts = [];
   // 앞에 ~ 를 붙여서 시트가 수식이나 숫자로 바꾸지 않게 해요
   for (var i = 0; i < t.length; i += 40000) parts.push(['~' + t.slice(i, i + 40000)]);
-  sh.clearContents();
+  var last = sh.getLastRow();
   sh.getRange(1, 1, parts.length, 1).setValues(parts);
+  if (last > parts.length) sh.getRange(parts.length + 1, 1, last - parts.length, 1).clearContent();
+  cachePut_(t);
 }
 
 // 선생님이 보기 편한 '현황', '쪽지' 시트 (1분에 한 번만 새로 써요)
@@ -235,6 +261,7 @@ function doPost(e) {
 
 // 처음 설치할 때 한 번 실행하면 권한 확인과 예시 반 만들기를 해 줘요
 function setup() {
+  try { CacheService.getScriptCache().remove('S_n'); } catch (e) {}
   S = loadS_();
   if (!S) { demo(); saveS_(); }
   PropertiesService.getScriptProperties().deleteProperty('lastSheet');
