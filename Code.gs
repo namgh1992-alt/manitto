@@ -31,15 +31,18 @@ function dateList(){const out=[];if(!S.start||!S.end)return out;const d=pd(S.sta
 function buildDays(all){const ds=dateList(),nd={},used=new Set();ds.forEach(x=>{if(!all&&S.days[x]){nd[x]=S.days[x];used.add(S.days[x])}});let pool=shuffle(DAILY.filter(t=>!used.has(t)));ds.forEach(x=>{if(!nd[x]){if(!pool.length)pool=shuffle(DAILY);nd[x]=pool.pop()}});S.days=nd}
 function rerollDay(x){const used=new Set(Object.values(S.days));let c=DAILY.filter(t=>!used.has(t));if(!c.length)c=DAILY.filter(t=>t!==S.days[x]);S.days[x]=pick(c)}
 
-function hints(rid){const g=stu(giverOf(rid));if(!g)return[];const c=done(g.id),n=c.p+c.d,out=(S.clues[rid]||[]).map(stu).filter(Boolean);
-const last=g.name.charCodeAt(g.name.length-1)-0xAC00,bat=last>=0&&last<=11171?last%28!==0:null,len=`내 마니또 이름은 ${g.name.length}글자예요.`;
-const L=[g.gender&&S.pairMode!=='same'?['성별 카드',`내 마니또는 ${gName(g.gender)}이에요.`,'h-gender']:['글자 수 카드',len,'h-detective'],
-['제외 카드',out.length?`이 친구들은 내 마니또가 아니에요: ${out.slice(0,3).map(s=>s.name).join(', ')}`:len,'h-out1'],
-['받침 카드',bat===null?len:`내 마니또 이름의 마지막 글자에는 받침이 ${bat?'있어요':'없어요'}.`,'h-bat'],
-['제외 카드 2',out.length>3?`이 친구들도 아니에요: ${out.slice(3,6).map(s=>s.name).join(', ')}`:len,'h-out2'],
-['초성 카드',`내 마니또 이름의 ${g.name.length>=3?'두 번째':'첫'} 글자 초성은 「${cho(g.name)}」이에요.`,'h-cho']];
-return L.map((x,i)=>({k:x[0],t:x[1],ic:x[2],open:n>=UNLOCK[i],need:UNLOCK[i]}))}
-function autoX(rid){const h=hints(rid),o=S.clues[rid]||[];let a=[];if(h[1]&&h[1].open)a=a.concat(o.slice(0,3));if(h[3]&&h[3].open)a=a.concat(o.slice(3,6));return a}
+function hints(rid){const g=stu(giverOf(rid));if(!g)return[];const c=done(g.id),n=c.p+c.d,o=S.clues[rid]||[];
+const nm=ids=>ids.map(id=>(stu(id)||{}).name).filter(Boolean).join(', '),card=(k,t,ic,x)=>({k:k,t:t,ic:ic,x:x||[]});
+const exCard=(k,ids,lead,ic)=>ids.length?card(k,lead+': '+nm(ids),ic,ids):card(k,'이 카드는 비어 있어요. 다음 힌트를 기다려요!',ic);
+const ms=S.missions[g.id]||[],mw=ms.find(m=>m.cat==='warm'),mc=ms.find(m=>m.cat==='clue');
+// 이름에서 나오는 힌트(글자 수, 초성, 받침)는 쓰지 않아요. 이름이 2·4글자인 친구가 바로 드러날 수 있어서요.
+const L=[g.gender&&S.pairMode!=='same'?card('성별 카드',`내 마니또는 ${gName(g.gender)}이에요.`,'h-gender'):exCard('제외 카드',o.slice(6,9),'이 친구들은 내 마니또가 아니에요','h-out1'),
+exCard('제외 카드',o.slice(0,3),'이 친구들은 내 마니또가 아니에요','h-out1'),
+card('미션 엿보기 카드',mw?`내 마니또가 나를 위해 받은 미션이에요: 「${mw.text}」 이런 일을 해 준 친구가 누구였지?`:'이 카드는 비어 있어요. 다음 힌트를 기다려요!','s-warm'),
+exCard('제외 카드 2',o.slice(3,6),'이 친구들도 아니에요','h-out2'),
+card('단서 미션 카드',mc?`내 마니또는 이런 단서를 남기기로 했어요: 「${mc.text}」 쪽지와 행동을 잘 살펴봐요!`:'이 카드는 비어 있어요.','s-clue')];
+return L.map((x,i)=>Object.assign(x,{open:n>=UNLOCK[i],need:UNLOCK[i]}))}
+function autoX(rid){return hints(rid).filter(h=>h.open).reduce((a,h)=>a.concat(h.x),[])}
 function pts(id){const c=done(id),m=c.p*10+c.d*5,g=finalGuess(id),det=g&&g.who===giverOf(id)?20:0,rg=finalGuess(S.target[id]),hid=!(rg&&rg.who===id)&&c.p>=2?15:0;return{m,det,hid,t:m+det+hid}}
 
 function parseRoster(t){return t.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split(/[\s,]+/).filter(Boolean);let g='';const z=p[p.length-1];if(p.length>1&&/^(남|여|남자|여자|남학생|여학생|M|F|m|f)$/.test(z)){p.pop();g=/^(여|여자|여학생|F|f)$/.test(z)?'여':'남'}return{name:p.join(' '),gender:g}})}
@@ -62,7 +65,7 @@ function uniqPin(){const used=new Set(S.students.map(s=>s.pin));let p;do p=pin4(
 function assign(){const err=makePairs();if(err)return err;
 const order={};for(const k in POOL)order[k]=shuffle(POOL[k]);
 S.missions={};S.students.forEach((s,i)=>{S.missions[s.id]=['warm','help','clue'].map(k=>({cat:k,text:order[k][i%order[k].length],done:false,at:0}))});
-S.clues={};S.students.forEach(r=>{const g=stu(giverOf(r.id)),oth=S.students.filter(s=>s.id!==r.id&&s.id!==g.id);S.clues[r.id]=[...shuffle(oth.filter(s=>s.gender===g.gender)),...shuffle(oth.filter(s=>s.gender!==g.gender))].slice(0,6).map(s=>s.id)});
+S.clues={};S.students.forEach(r=>{const g=stu(giverOf(r.id)),oth=S.students.filter(s=>s.id!==r.id&&s.id!==g.id);S.clues[r.id]=[...shuffle(oth.filter(s=>s.gender===g.gender)),...shuffle(oth.filter(s=>s.gender!==g.gender))].slice(0,9).map(s=>s.id)});
 S.guesses={};S.notes=[];S.dailyDone={};S.board={};S.seen={};return''}
 function reroll(sid,i){const m=S.missions[sid][i],used=new Set(Object.values(S.missions).flat().map(x=>x.text));let c=POOL[m.cat].filter(t=>!used.has(t));if(!c.length)c=POOL[m.cat].filter(t=>t!==m.text);Object.assign(m,{text:pick(c),done:false,at:0})}
 function demo(){
@@ -72,14 +75,16 @@ const past=dateList().filter(x=>x<today());
 S.students.forEach((s,i)=>{S.missions[s.id].forEach((m,j)=>{if((i*7+j*3)%5<2){m.done=true;m.at=Date.now()}});S.dailyDone[s.id]={};past.forEach((x,k)=>{if((i+k)%3)S.dailyDone[s.id][x]=true})});
 const a=S.students;
 S.guesses[a[0].id]=[{who:a[5].id,why:'쪽지 글씨가 동글동글해서',at:Date.now()-2e8}];
-S.guesses[a[3].id]=[{who:giverOf(a[3].id),why:'성별 카드랑 초성 카드가 딱 맞아!',at:Date.now()-1e8}];
+S.guesses[a[3].id]=[{who:giverOf(a[3].id),why:'미션 엿보기 카드랑 쪽지 글씨가 딱 맞아!',at:Date.now()-1e8}];
 const t=Date.now();
 S.notes=[{id:'n1',from:a[1].id,to:S.target[a[1].id],kind:'t',text:'오늘 발표 진짜 멋졌어! 누군지는 비밀~',at:t-9e7,st:'ok',okAt:t-8e7},
 {id:'n2',from:a[0].id,to:giverOf(a[0].id),kind:'g',text:'쪽지 고마워! 혹시 너 우리 모둠이야?',at:t-5e7,st:'ok',okAt:t-4e7},
 {id:'n3',from:a[2].id,to:S.target[a[2].id],kind:'t',text:'내일 체육 시간에 너희 팀 응원할게. 힌트: 나는 축구를 좋아해!',at:t-3e6,st:'wait'},
 {id:'n4',from:a[6].id,to:S.target[a[6].id],kind:'t',text:'너 그림 진짜 잘 그리더라. 나도 배우고 싶어',at:t-1e6,st:'wait'}]}
 const PHASES=['setup','play','reveal'];
-function fixS(){S.pairMode=S.pairMode||'mix';S.rules=S.rules||[];S.useRules=!!S.useRules;S.seen=S.seen||{};S.board=S.board||{};S.dailyDone=S.dailyDone||{};S.days=S.days||{};S.clues=S.clues||{};S.guesses=S.guesses||{};S.notes=S.notes||[]}
+function growClues(){(S.students||[]).forEach(r=>{const c=S.clues[r.id]=S.clues[r.id]||[];if(c.length>=9)return;const gid=giverOf(r.id),g=stu(gid);if(!g)return;
+ const oth=S.students.filter(s=>s.id!==r.id&&s.id!==gid&&c.indexOf(s.id)<0);[...oth.filter(s=>s.gender===g.gender),...oth.filter(s=>s.gender!==g.gender)].slice(0,9-c.length).forEach(s=>c.push(s.id))})}
+function fixS(){S.pairMode=S.pairMode||'mix';S.rules=S.rules||[];S.useRules=!!S.useRules;S.seen=S.seen||{};S.board=S.board||{};S.dailyDone=S.dailyDone||{};S.days=S.days||{};S.clues=S.clues||{};S.guesses=S.guesses||{};S.notes=S.notes||[];growClues()}
 function pubView(){const t=today();return{title:S.title,start:S.start,end:S.end,phase:S.phase,demo:!!S.demo,today:t,mission:S.phase==='play'?(S.days[t]||''):'',students:S.students.map(s=>({id:s.id,name:s.name}))}}
 function studentView(sid){const me=stu(sid),t=today(),T=stu(S.target[sid]),ib=S.notes.filter(n=>n.to===sid&&n.st==='ok');
 const v={id:sid,name:me.name,phase:S.phase,title:S.title,today:t,mission:S.days[t]||'',dates:dateList(),
